@@ -1,0 +1,13 @@
+RexRain is derived from RainProject (Let It Rain) by riyasy.
+
+Upstream repository: https://github.com/riyasy/RainProject
+Upstream baseline: let-it-rain 2.2.1
+
+RexRain modifications for the Rex stack:
+
+- Renamed executable, resources, and settings path
+- Removed system tray icon and upstream startup-with-Windows UI
+- Added CLI lifecycle hooks for RexControls (`--stop`, `--configure`)
+- Single-instance mutex (`Global\RexRain`)
+
+Upstream source is licensed under GNU General Public License v3.0. See LICENSE in this repository.

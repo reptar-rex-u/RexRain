@@ -1,0 +1,9 @@
+x64/
+Win32/
+ARM64/
+.vs/
+dist/
+*.user
+*.obj
+*.pdb
+*.ilk
