@@ -77,7 +77,7 @@ namespace
 
 	SceneType SceneFromWeatherCode(int code)
 	{
-		if (code == 0) return SceneType::Pollen;
+		if (code == 0) return SceneType::Bokeh;
 		if (code <= 3) return SceneType::Fog;
 		if (code == 45 || code == 48) return SceneType::Fog;
 		if (code >= 51 && code <= 57) return SceneType::Drizzle;

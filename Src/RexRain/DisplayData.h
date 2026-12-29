@@ -2,6 +2,7 @@
 
 #include <d2d1_3.h>
 #include <vector>
+#include "ScenePaint.h"
 #include <dcomp.h>
 #include <wrl/client.h>
 #include <memory>
@@ -29,6 +30,8 @@ public:
 	RECT SceneRectNorm = { 0, 0, 100, 100 }; // normalized to left top as 0,0
 
 	ID2D1DeviceContext* DC;
+	ScenePaint Paint;
+	Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> Trail;
 
 	// Cached D2D factory (from DC) for per-frame geometry creation — avoids a
 	// GetFactory call each frame. Refreshed with this DisplayData on device loss.

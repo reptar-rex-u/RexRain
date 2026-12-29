@@ -29,9 +29,10 @@ private:
 	std::vector<SurfaceLedge> Ledges;
 	float MistPhase = 0.0f;
 	float Lightning = 0.0f;
+	Microsoft::WRL::ComPtr<ID2D1RadialGradientBrush> Spectrum;
 	float RainbowAlpha = 0.0f;
 	float Sheen = 0.0f;
-	double LastClock = 0.0;
+	float StrikeX = 0;
 
 	void SpawnDrop(DisplayData* data, const Setting& settings);
 	RainDrop TakeDrop(DisplayData* data, const Setting& settings);

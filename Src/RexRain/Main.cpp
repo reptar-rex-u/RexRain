@@ -148,6 +148,7 @@ int WINAPI wWinMain(
 						running = false;
 						break;
 					}
+					if (OptionsDialog::HandleKey(msg)) continue;
 					TranslateMessage(&msg);
 					DispatchMessage(&msg);
 				}

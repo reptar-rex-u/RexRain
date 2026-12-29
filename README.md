@@ -1,18 +1,22 @@
 # RexRain
 
-RexRain 1.1.0 is a RexControls-managed ambient overlay for Windows. It is a
-GPL-3.0 fork of [riyasy/RainProject](https://github.com/riyasy/RainProject) (Let It Rain
-v2.2.1 baseline), rebranded for the Rex stack with no system tray icon.
+RexRain 1.3.0 is an ambient overlay for Windows. It is a GPL-3.0 fork of
+[riyasy/RainProject](https://github.com/riyasy/RainProject) (Let It Rain v2.2.1 baseline),
+rebranded for the Rex stack.
 
-Lifecycle is controlled from RexControls. RexRain exposes a small CLI instead of a
-notification-area menu.
+While the overlay is running, RexRain shows a notification-area tray icon.
+Right-click the tray icon for **Configure** and **Exit**. Double-click the tray
+icon to open Configure.
+
+Tray **Configure** / **Exit** is how a standalone RexApps install is configured.
+RexControls Start, Stop, Configure, and AUTO-START still work.
 
 ## Scenes
 
-Besides rain and snow, the overlay can run these named scenes:
+Choose a scene in Configure. Rain effects are grouped by intensity.
 
-Drizzle, Storm, Sleet, Hail, Fog, Wind, Thunderstorm, Rainbow, Leaves, Blossoms,
-Fireflies, Pollen, Butterflies, Aurora, Stars, FirefliesRain, Bokeh, FilmGrain,
+Drizzle, Rainbow, Rain, Sleet, Hail, Storm, Thunderstorm, Snow, Fog, Wind,
+Leaves, Blossoms, Fireflies, Butterflies, Aurora, Stars, Bokeh, FilmGrain,
 Matrix, Ink, Constellations, LavaLamp, Confetti, AutoTime, AutoSeason, Holiday,
 FollowWeather.
 
@@ -24,7 +28,7 @@ maps them onto a scene.
 
 Requirements:
 
-- Visual Studio 2022 with the Desktop development with C++ workload
+- Visual Studio Build Tools with the v145 C++ toolset
 - Windows 10/11 SDK
 
 From `Src`:
@@ -35,7 +39,28 @@ From `Src`:
 
 Release output:
 
-`R:\RexApps\5. Windows Apps\RexRain\dist\RexRain.exe`
+`dist\RexRain.exe`
+
+## Publish
+
+From the project root:
+
+```powershell
+.\publish.ps1
+```
+
+`publish.ps1` builds `dist\RexRain.exe` and uploads `RexRain-1.3.0.zip` to GitHub
+[reptar-rex-u/RexRain](https://github.com/reptar-rex-u/RexRain). RexApps reads
+those releases when installing RexRain.
+
+## Tray
+
+| Action | Behavior |
+|---|---|
+| Right-click the tray icon | Open the menu with Configure and Exit |
+| Double-click the tray icon | Open Configure |
+| Configure | Show the native settings dialog |
+| Exit | Close the running overlay |
 
 ## CLI
 
@@ -49,14 +74,35 @@ Release output:
 | `--scene NAME` | Set the scene by name (also `--scene=NAME`). Unknown names fall back to Rain |
 | `--intensity N` | Set particle intensity (`MaxParticles`, clamped 5–50; also `--intensity=N`) |
 
-Scene names match the list above (`Rain`, `Snow`, `FirefliesRain`, and so on).
+Older selections of Pollen and FirefliesRain now open Bokeh and Fireflies respectively.
 
 ## Settings
 
 `%APPDATA%\RexRain\settings.ini`
 
+In Constellations, adjust the five star colors in Configure. The percentages
+balance automatically. Reset mix restores 50% primary, 15% violet, 15% gold,
+10% blue and 10% rose. The mix is saved under `[Constellations]`.
+
+First-run defaults are listed below.
+
+| Key | Default |
+|---|---|
+| `SceneType` | Constellations (`22`) |
+| `MaxParticles` | `40` |
+| `WindSpeed` | `1` |
+| `ParticleColor` | `00FCFAB8` |
+| `Opacity` | `70` |
+| `FallSpeed` | `60` |
+| `ParticleSize` | `49` |
+| `PauseWhenIdle` | on |
+
+Existing `%APPDATA%\RexRain\settings.ini` files are left alone. A PC that already
+ran 1.1.0 keeps its saved scene until Configure is used, or until `settings.ini`
+is deleted so the new defaults apply.
+
 Existing keys still apply (`MaxParticles`, `WindSpeed`, `ParticleColor`, `AllowHide`,
-`SimpleSnowHeap`, plus legacy `ParticleType`). Version 1.1.0 adds:
+`SimpleSnowHeap`, plus legacy `ParticleType`). Version 1.1.0 added:
 
 | Key | Role |
 |---|---|
@@ -72,17 +118,9 @@ Existing keys still apply (`MaxParticles`, `WindSpeed`, `ParticleColor`, `AllowH
 | `EnabledMonitors` | Empty = all displays; otherwise comma-separated monitor names |
 | `MonitorScenes` | Optional `MonitorName=SceneName` pairs, comma-separated |
 
-Windows startup is owned by RexControls (`[Ambient] RexRain` in the RexControls settings file), not RexRain itself.
-
-Fabric brief: [RexRain - Brief](fabric://fabric.so/home?expandedFdocId=dd9425e7-4cc9-4851-90d8-11807c00e5d7) (pointer: `.cursor/fabric-brief.json`)
-
-## Cursor subagents
-
-| Agent | Use for |
-|---|---|
-| `rexrain-cpp` | Direct2D rendering, weather fetch, Win32 lifecycle |
-| `rexrain-scenes` | Ambient scene behavior |
-| `rexrain-docs` | README, CHANGELOG, PATH-MAP |
+Windows startup for RexControls-managed installs is owned by RexControls
+(`[Ambient] RexRain` in the RexControls settings file). Tray Configure / Exit is
+how a standalone RexApps install is configured.
 
 ## Attribution
 

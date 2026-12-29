@@ -6,7 +6,8 @@
 #include "Vector2.h"
 #include <memory>
 #include <vector>
-#include <string>
+#include <dwrite.h>
+#include <wrl/client.h>
 
 class ParticleScene : public AmbientScene
 {
@@ -22,6 +23,8 @@ private:
 		Vector2 Pos;
 		Vector2 Vel;
 		float Size = 2;
+		float LinkStrength = 0;
+		float Depth = 0; // 0 is distant, 1 is foreground
 		float Rot = 0;
 		float RotSpeed = 0;
 		float Life = 1;
@@ -39,14 +42,17 @@ private:
 		float Speed = 10;
 	};
 
+	StarMix LastMix{};
+	int LastCount = -1;
+	COLORREF LastTint = 0;
 	SceneType Kind;
 	std::vector<Particle> Particles;
 	std::vector<Blob> Blobs;
 	std::vector<float> Heap;
 	float Time = 0;
-	float ConfettiBurst = 0;
+	Microsoft::WRL::ComPtr<ID2D1BitmapBrush> Grain;
+	Microsoft::WRL::ComPtr<IDWriteTextFormat> Format;
 	std::unique_ptr<RainScene> RainLayer;
-	std::unique_ptr<SnowScene> SnowLayer;
 
 	int TargetCount(const Setting& settings, DisplayData* data) const;
 	void Spawn(Particle& p, DisplayData* data, const Setting& settings, bool anywhere);

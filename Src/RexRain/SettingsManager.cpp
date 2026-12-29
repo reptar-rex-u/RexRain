@@ -11,6 +11,7 @@ SettingsManager* SettingsManager::instance = nullptr;
 
 namespace
 {
+	const wchar_t* const mixKeys[] = {L"Primary", L"Violet", L"Gold", L"Blue", L"Rose"};
 	const wchar_t* kSceneNames[kSceneTypeCount] = {
 		L"Rain", L"Snow", L"Drizzle", L"Storm", L"Sleet", L"Hail", L"Fog", L"Wind",
 		L"Thunderstorm", L"Rainbow", L"Leaves", L"Blossoms", L"Fireflies", L"Pollen",
@@ -44,7 +45,8 @@ SceneType SceneTypeFromName(const wchar_t* name)
 	if (!name || !name[0]) return SceneType::Rain;
 	for (int i = 0; i < kSceneTypeCount; ++i)
 	{
-		if (EqualsIgnoreCase(name, kSceneNames[i])) return static_cast<SceneType>(i);
+		if (EqualsIgnoreCase(name, kSceneNames[i]))
+			return i == 13 ? SceneType::Bokeh : i == 17 ? SceneType::Fireflies : static_cast<SceneType>(i);
 	}
 	return SceneType::Rain;
 }
@@ -104,7 +106,7 @@ SceneType ResolveAutoScene(const SceneType requested)
 	if (requested == SceneType::AutoTime)
 	{
 		if (hour >= 21 || hour < 6) return SceneType::Stars;
-		if (hour >= 6 && hour < 10) return SceneType::Pollen;
+		if (hour >= 6 && hour < 10) return SceneType::Bokeh;
 		if (hour >= 17 && hour < 21) return SceneType::Rain;
 		return SceneType::Bokeh;
 	}
@@ -114,7 +116,7 @@ SceneType ResolveAutoScene(const SceneType requested)
 
 SettingsManager::SettingsManager()
 {
-	defaultSetting.ParticleColor = DefaultParticleColorForTheme();
+	defaultSetting.ParticleColor = 0x00FCFAB8;
 	const std::wstring appDataPath = GetAppDataPath();
 	const std::wstring settingsDir = appDataPath + L"\\RexRain";
 	std::error_code ec;
@@ -153,6 +155,11 @@ void SettingsManager::ReadSettings(Setting& setting) const
 		CreateINIFile();
 	}
 
+	for (int i = 0; i < 5; ++i)
+		setting.StarColors[i] = ClampInt(GetPrivateProfileInt(L"Constellations", mixKeys[i],
+			DefaultStarMix[i], iniFilePath.c_str()), 0, 100);
+	setting.StarColors = AllocateStars(setting.StarColors, 100);
+
 	setting.MaxParticles = ClampInt(GetPrivateProfileInt(L"Settings", L"MaxParticles", defaultSetting.MaxParticles, iniFilePath.c_str()), 5, 50);
 	setting.WindSpeed = ClampInt(GetPrivateProfileInt(L"Settings", L"WindSpeed", defaultSetting.WindSpeed, iniFilePath.c_str()), -5, 5);
 
@@ -163,7 +170,7 @@ void SettingsManager::ReadSettings(Setting& setting) const
 	const int sceneInt = GetPrivateProfileInt(L"Settings", L"SceneType", -1, iniFilePath.c_str());
 	if (sceneInt >= 0 && sceneInt < kSceneTypeCount)
 	{
-		setting.Scene = static_cast<SceneType>(sceneInt);
+		setting.Scene = SceneTypeFromName(kSceneNames[sceneInt]);
 	}
 	else
 	{
@@ -195,6 +202,8 @@ void SettingsManager::ReadSettings(Setting& setting) const
 
 void SettingsManager::WriteSettings(const Setting& setting) const
 {
+	for (int i = 0; i < 5; ++i)
+		WritePrivateProfileString(L"Constellations", mixKeys[i], std::to_wstring(setting.StarColors[i]).c_str(), iniFilePath.c_str());
 	WritePrivateProfileString(L"Settings", L"MaxParticles", std::to_wstring(setting.MaxParticles).c_str(), iniFilePath.c_str());
 	WritePrivateProfileString(L"Settings", L"WindSpeed", std::to_wstring(setting.WindSpeed).c_str(), iniFilePath.c_str());
 	wchar_t colorBuffer[10];

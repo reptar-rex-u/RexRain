@@ -6,6 +6,7 @@
 
 DisplayData::DisplayData(ID2D1DeviceContext * dc) : DC(dc)
 {
+	Paint.Init(dc);
 	dc->GetFactory(Factory.GetAddressOf());
 	if (pNoiseGen == nullptr)
 	{
@@ -26,10 +27,20 @@ void DisplayData::SetRainColor(const COLORREF color)
 	const float blue  = static_cast<float>(GetBValue(color)) / 255.0f;
 
 	// Main drop brush — always fully opaque
-	DC->CreateSolidColorBrush(D2D1::ColorF(red, green, blue, 1.0f), DropColorBrush.GetAddressOf());
+	DC->CreateSolidColorBrush(D2D1::ColorF(red, green, blue, 1.0f), DropColorBrush.ReleaseAndGetAddressOf());
 
 	// Single splatter brush — opacity is changed dynamically at draw time via SetOpacity()
-	DC->CreateSolidColorBrush(D2D1::ColorF(red, green, blue, 1.0f), SplatterColorBrush.GetAddressOf());
+	DC->CreateSolidColorBrush(D2D1::ColorF(red, green, blue, 1.0f), SplatterColorBrush.ReleaseAndGetAddressOf());
+
+	Paint.ClearColors();
+	Trail.Reset();
+	const D2D1_GRADIENT_STOP stops[] = {
+		{0, ScenePaint::Color(color, 0)}, {.6f, ScenePaint::Color(color, .42f)},
+		{.94f, ScenePaint::Color(color, .95f)}, {1, D2D1::ColorF(1.f,1.f,1.f)}
+	};
+	Microsoft::WRL::ComPtr<ID2D1GradientStopCollection> ramp;
+	if (SUCCEEDED(DC->CreateGradientStopCollection(stops, ARRAYSIZE(stops), &ramp)))
+		DC->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({0,0},{0,1}), ramp.Get(), &Trail);
 
 	// Color changed, so the colored snow atlas is invalid
 	InvalidateSnowAtlas();

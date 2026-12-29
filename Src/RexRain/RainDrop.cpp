@@ -108,9 +108,9 @@ void RainDrop::Initialize()
 	Pos.y = static_cast<float>(y);
 
 	const float layerSize = Layer == 0 ? 0.65f : (Layer == 2 ? 1.35f : 1.0f);
-	Radius = (RandomGenerator::GetInstance().GenerateInt(2, 7) / 10.0f) * pDisplayData->ScaleFactor * SizeScale * layerSize;
+	Radius = (RandomGenerator::GetInstance().GenerateInt(4, 9) / 10.0f) * pDisplayData->ScaleFactor * SizeScale * layerSize;
 	if (Hail) Radius *= 2.4f;
-	if (Drizzle) Radius *= 0.55f;
+	if (Drizzle) Radius *= 0.81f;
 
 	const float layerSpeed = Layer == 0 ? 0.7f : (Layer == 2 ? 1.25f : 1.0f);
 	const float speedJitter = RandomGenerator::GetInstance().GenerateFloat(0.85f, 1.15f);
@@ -123,8 +123,8 @@ void RainDrop::Initialize()
 	TrailDir.x = Vel.x / velMag;
 	TrailDir.y = Vel.y / velMag;
 
-	DropTrailLength = RandomGenerator::GetInstance().GenerateInt(30, 100) * pDisplayData->ScaleFactor * SizeScale * layerSize;
-	if (Drizzle) DropTrailLength *= 0.4f;
+	DropTrailLength = RandomGenerator::GetInstance().GenerateInt(32, 82) * pDisplayData->ScaleFactor * SizeScale * layerSize;
+	if (Drizzle) DropTrailLength *= 0.35f;
 	if (Hail) DropTrailLength *= 0.25f;
 }
 
@@ -144,7 +144,9 @@ bool RainDrop::IsReadyForErase() const
 
 bool RainDrop::HitLedge(const float nextY)
 {
-	if (!Ledges) return false;
+	// Only the foreground layer is close enough to catch window tops. Mid and
+	// distant rain keeps its long vertical fall through the whole display.
+	if (!Ledges || Layer != 2) return false;
 	for (const SurfaceLedge& ledge : *Ledges)
 	{
 		if (Pos.x >= ledge.left && Pos.x <= ledge.right && Pos.y < ledge.y && nextY >= ledge.y)
@@ -160,13 +162,13 @@ void RainDrop::UpdatePosition(const float deltaSeconds)
 {
 	if (IsDead) return;
 
-	const float nextY = Pos.y + Vel.y * deltaSeconds;
-	Pos.x += Vel.x * deltaSeconds;
-	Pos.y = nextY;
-
 	if (!TouchedGround)
 	{
-		if (HitLedge(nextY) || Pos.y + Radius >= pDisplayData->SceneRect.bottom)
+		Pos.x += Vel.x * deltaSeconds;
+		const float nextY = Pos.y + Vel.y * deltaSeconds;
+		const bool ledge = HitLedge(nextY);
+		if (!ledge) Pos.y = nextY;
+		if (ledge || Pos.y + Radius >= pDisplayData->SceneRect.bottom)
 		{
 			TouchedGround = true;
 			if (Pos.y + Radius >= pDisplayData->SceneRect.bottom)
@@ -215,44 +217,46 @@ void RainDrop::CreateSplatters()
 void RainDrop::Draw(ID2D1DeviceContext* dc) const
 {
 	const Vector2 prevPoint(Pos.x - DropTrailLength * TrailDir.x, Pos.y - DropTrailLength * TrailDir.y);
-	const float layerOpacity = Layer == 0 ? 0.45f : (Layer == 2 ? 1.0f : 0.8f);
-	ID2D1SolidColorBrush* brush = pDisplayData->DropColorBrush.Get();
-	const float oldOpacity = brush->GetOpacity();
-	brush->SetOpacity(Opacity * layerOpacity);
-
-	if (Hail)
+	const float a = (std::min)(1.f, Opacity * (.48f + Layer * .26f));
+	auto& paint = pDisplayData->Paint;
+	const float x = Pos.x, y = Pos.y;
+	const float r = Radius * (Hail ? 1.65f : 1.7f);
+	const auto tint = pDisplayData->DropColorBrush->GetColor();
+	const COLORREF c = RGB(tint.r * 255, tint.g * 255, tint.b * 255);
+	if (!TouchedGround && MathUtil::IsPointInRect(pDisplayData->SceneRect, Pos))
 	{
-		if (MathUtil::IsPointInRect(pDisplayData->SceneRect, Pos))
+		if (Hail)
 		{
-			const D2D1_ELLIPSE e = D2D1::Ellipse(Pos.ToD2DPoint(), Radius, Radius);
-			dc->FillEllipse(e, brush);
+			paint.Line(prevPoint.x, prevPoint.y, x,y, r, c, a*.24f);
+			paint.Glow(x,y,2*r,2*r,RGB(192,218,255),a*.42f);
+			paint.Oval(x,y,r,r,c,a*.88f);
+			paint.Oval(x-.28f*r,y-.32f*r,.45f*r,.4f*r,RGB(255,255,255),a);
+		}
+		else
+		{
+			if (auto* trail = pDisplayData->Trail.Get())
+			{
+				trail->SetStartPoint(prevPoint.ToD2DPoint());
+				trail->SetEndPoint(Pos.ToD2DPoint());
+				trail->SetOpacity(a);
+				dc->DrawLine(prevPoint.ToD2DPoint(), Pos.ToD2DPoint(), trail, r);
+			}
+			else paint.Line(prevPoint.x,prevPoint.y,x,y,r,c,a);
+			if (Layer == 2)
+				paint.Glow(x,y,2.6f*r,4*r,c,a*.32f);
+			paint.Oval(x,y,.68f*r,r,c,a);
 		}
 	}
-	else if (MathUtil::IsPointInRect(pDisplayData->SceneRect, Pos) && MathUtil::IsPointInRect(
-		pDisplayData->SceneRect, prevPoint))
-	{
-		const Vector2 mid(Pos.x - DropTrailLength * 0.45f * TrailDir.x, Pos.y - DropTrailLength * 0.45f * TrailDir.y);
-		brush->SetOpacity(Opacity * layerOpacity * 0.35f);
-		dc->DrawLine(prevPoint.ToD2DPoint(), mid.ToD2DPoint(), brush, Radius * 0.7f);
-		brush->SetOpacity(Opacity * layerOpacity);
-		dc->DrawLine(mid.ToD2DPoint(), Pos.ToD2DPoint(), brush, Radius);
-	}
-	else if (MathUtil::IsPointInRect(pDisplayData->SceneRect, Pos) || MathUtil::IsPointInRect(
-		pDisplayData->SceneRect, prevPoint))
-	{
-		D2D1_POINT_2F startPoint, endPoint;
-		MathUtil::TrimLineSegment(pDisplayData->SceneRect, prevPoint.ToD2DPoint(), Pos.ToD2DPoint(), startPoint,
-		                          endPoint);
-		dc->DrawLine(startPoint, endPoint, brush, Radius);
-	}
-
-	brush->SetOpacity(oldOpacity);
 
 	if (!Splatters.empty())
 	{
-		const float alpha =
-			(std::max)(0.0f, 1.0f - SplatterTime / SPLATTER_DURATION_SECONDS) * 0.75f * Opacity;
+		const float alpha = (1.f - SplatterTime / SPLATTER_DURATION_SECONDS) * a * (Drizzle ? .36f : .75f);
 		pDisplayData->SplatterColorBrush->SetOpacity(alpha);
+		if (!Hail && Layer > 0)
+		{
+			const float width = (2.f + 36.f * SplatterTime) * pDisplayData->ScaleFactor * SizeScale;
+			dc->DrawEllipse(D2D1::Ellipse({x,y}, width, width*.16f), paint.Pen(c, alpha*.7f), .85f*pDisplayData->ScaleFactor);
+		}
 
 		for (const auto & splatter : Splatters)
 		{

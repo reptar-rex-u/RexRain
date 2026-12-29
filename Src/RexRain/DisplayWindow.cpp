@@ -100,7 +100,68 @@ HRESULT DisplayWindow::Initialize(const HINSTANCE hInstance, const MonitorData& 
 		SetWindowPos(WindowHandle, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	}
 
+	if (MonitorDat.IsPrimaryDisplay)
+	{
+		AddTrayIcon();
+	}
+
 	return 0;
+}
+
+void DisplayWindow::AddTrayIcon()
+{
+	if (!WindowHandle) return;
+
+	NOTIFYICONDATAW nid{};
+	nid.cbSize = sizeof(nid);
+	nid.hWnd = WindowHandle;
+	nid.uID = ID_TRAY_APP_ICON;
+	nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+	nid.uCallbackMessage = WM_TRAYICON;
+	nid.hIcon = LoadIcon(AppInstance, MAKEINTRESOURCE(IDI_RAINCPPDXGI));
+	wcscpy_s(nid.szTip, L"RexRain — right-click to configure");
+	if (Shell_NotifyIconW(TrayAdded ? NIM_MODIFY : NIM_ADD, &nid))
+	{
+		TrayAdded = true;
+	}
+}
+
+void DisplayWindow::RemoveTrayIcon()
+{
+	if (!TrayAdded || !WindowHandle) return;
+	NOTIFYICONDATAW nid{};
+	nid.cbSize = sizeof(nid);
+	nid.hWnd = WindowHandle;
+	nid.uID = ID_TRAY_APP_ICON;
+	Shell_NotifyIconW(NIM_DELETE, &nid);
+	TrayAdded = false;
+}
+
+void DisplayWindow::ShowTrayMenu()
+{
+	HMENU menu = CreatePopupMenu();
+	if (!menu) return;
+	AppendMenuW(menu, MF_STRING, ID_TRAY_CONFIGURE, L"Configure");
+	AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+	AppendMenuW(menu, MF_STRING, ID_TRAY_EXIT, L"Exit");
+
+	POINT pt{};
+	GetCursorPos(&pt);
+	SetForegroundWindow(WindowHandle);
+	TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.x, pt.y, 0, WindowHandle, nullptr);
+	PostMessage(WindowHandle, WM_NULL, 0, 0);
+	DestroyMenu(menu);
+}
+
+void DisplayWindow::RequestExit()
+{
+	extern bool gRexRainExiting;
+	gRexRainExiting = true;
+	RemoveTrayIcon();
+	for (const HWND hwnd : FindRexRainWindows())
+	{
+		PostMessage(hwnd, WM_CLOSE, 0, 0);
+	}
 }
 
 void DisplayWindow::OnSettingsChanged()
@@ -163,7 +224,26 @@ LRESULT DisplayWindow::WndProc(const HWND hWnd, const UINT message, const WPARAM
 	if (WmTaskbarCreated != 0 && message == WmTaskbarCreated)
 	{
 		DisplayWindow* pThis = GetInstanceFromHwnd(hWnd);
-		if (pThis) pThis->HandleTaskBarChange();
+		if (pThis)
+		{
+			pThis->HandleTaskBarChange();
+			if (pThis->MonitorDat.IsPrimaryDisplay) pThis->AddTrayIcon();
+		}
+		return 0;
+	}
+
+	if (message == WM_TRAYICON)
+	{
+		DisplayWindow* pThis = GetInstanceFromHwnd(hWnd);
+		if (!pThis) return 0;
+		if (lParam == WM_RBUTTONUP || lParam == WM_CONTEXTMENU)
+		{
+			pThis->ShowTrayMenu();
+		}
+		else if (lParam == WM_LBUTTONDBLCLK)
+		{
+			ShowConfigureDialog();
+		}
 		return 0;
 	}
 
@@ -201,9 +281,10 @@ LRESULT DisplayWindow::WndProc(const HWND hWnd, const UINT message, const WPARAM
 	case WM_DESTROY:
 	{
 		WTSUnRegisterSessionNotification(hWnd);
-		const DisplayWindow* pThis = GetInstanceFromHwnd(hWnd);
+		DisplayWindow* pThis = GetInstanceFromHwnd(hWnd);
 		if (pThis && pThis->MonitorDat.IsPrimaryDisplay)
 		{
+			pThis->RemoveTrayIcon();
 			SettingsManager::GetInstance()->WriteSettings(GeneralSettings);
 		}
 		extern bool gRexRainExiting;
@@ -228,6 +309,17 @@ LRESULT DisplayWindow::WndProc(const HWND hWnd, const UINT message, const WPARAM
 		{
 			DisplayWindow* pThis = GetInstanceFromHwnd(hWnd);
 			if (pThis) pThis->HandleTaskBarChange();
+		}
+		break;
+	case WM_COMMAND:
+		if (LOWORD(wParam) == ID_TRAY_CONFIGURE)
+		{
+			ShowConfigureDialog();
+		}
+		else if (LOWORD(wParam) == ID_TRAY_EXIT)
+		{
+			DisplayWindow* pThis = GetInstanceFromHwnd(hWnd);
+			if (pThis) pThis->RequestExit();
 		}
 		break;
 	case WM_SETTINGCHANGE:
@@ -329,7 +421,13 @@ void DisplayWindow::Animate()
 	{
 		Dc->BeginDraw();
 		Dc->Clear();
-		if (Scene) Scene->Draw(Dc.Get(), Dc3.Get(), pDisplaySpecificData.get(), GeneralSettings);
+		if (Scene)
+		{
+			const auto& r = pDisplaySpecificData->SceneRect;
+			Dc->PushAxisAlignedClip(D2D1::RectF(float(r.left), float(r.top), float(r.right), float(r.bottom)), D2D1_ANTIALIAS_MODE_ALIASED);
+			Scene->Draw(Dc.Get(), Dc3.Get(), pDisplaySpecificData.get(), GeneralSettings);
+			Dc->PopAxisAlignedClip();
+		}
 #ifdef SHOW_FPS
 		{
 			wchar_t fpsText[32];
@@ -567,7 +665,9 @@ HRESULT DisplayWindow::RecreateDeviceResources(const HWND hWnd)
 
 DisplayWindow::~DisplayWindow()
 {
+	OptionsDialog::Unsubscribe(this);
 	Scene.reset();
+	RemoveTrayIcon();
 	if (MonitorDat.IsPrimaryDisplay && pOptionsDlg)
 	{
 		delete pOptionsDlg;

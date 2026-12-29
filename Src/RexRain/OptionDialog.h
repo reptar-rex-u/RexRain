@@ -12,8 +12,13 @@ class OptionsDialog
 {
 public:
 	OptionsDialog(HINSTANCE hInstance, const Setting& settings);
+	~OptionsDialog();
+	static void Unsubscribe(CallBackWindow* subscriber);
+	static bool HandleKey(MSG& msg);
 	static void SubscribeToChange(CallBackWindow* subscriber);
 	bool Create();
+	float UiScale() const { return Scale; }
+	const Setting& Values() const { return Current; }
 	void Show() const;
 	void SyncFromSettings(const Setting& settings);
 	static LRESULT CALLBACK DialogProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -23,9 +28,15 @@ private:
 	HINSTANCE hInstance;
 	HWND hDialog;
 	Setting Current;
+	StarMix DragStart{};
+	int DragIndex = -1;
+	ULONG_PTR GraphicsToken = 0;
+	float Scale = 1.f;
+	void ShowStarMix(HWND hWnd);
+	void UpdateStarMix(HWND hWnd) const;
 	static OptionsDialog* pThis;
 
 	void PushToSubscribers();
 	void ReadControls(HWND hWnd);
-	void WriteControls(HWND hWnd) const;
+	void WriteControls(HWND hWnd);
 };

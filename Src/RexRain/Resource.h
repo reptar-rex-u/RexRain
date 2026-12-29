@@ -23,6 +23,16 @@
 #define IDC_CHECK_WINDOW_SPLASH         1020
 #define IDC_CHECK_AUDIO                 1021
 #define IDC_CHECK_MELT                  1022
+#define IDC_MIX_GROUP                   1030
+#define IDC_MIX_RESET                   1031
+#define IDC_MIX_LABEL                   1040
+#define IDC_MIX_SLIDER                  1050
+#define IDC_MIX_VALUE                   1060
+#define IDC_MONITOR_HINT                1070
+#define IDC_TRAY_HINT                   1071
+#define ID_TRAY_CONFIGURE               3001
+#define ID_TRAY_EXIT                    3000
+#define ID_TRAY_APP_ICON                5000
 #define IDC_STATIC                      -1
 
 #ifdef APSTUDIO_INVOKED
@@ -30,7 +40,7 @@
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        131
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1023
+#define _APS_NEXT_CONTROL_VALUE         1072
 #define _APS_NEXT_SYMED_VALUE           110
 #endif
 #endif

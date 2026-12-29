@@ -238,7 +238,7 @@
     </ClCompile>
     <Link>
       <AdditionalDependencies>WindowsApp.lib;$(CoreLibraryDependencies);%(AdditionalDependencies)</AdditionalDependencies>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
       <SubSystem>Windows</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -315,6 +315,8 @@
     <ClInclude Include="SettingsManager.h" />
     <ClInclude Include="targetver.h" />
     <ClInclude Include="Scene.h" />
+    <ClInclude Include="ScenePaint.h" />
+    <ClInclude Include="ConfigureStyle.h" />
     <ClInclude Include="GraphicsDevice.h" />
     <ClInclude Include="WindowSurfaces.h" />
     <ClInclude Include="WeatherClient.h" />

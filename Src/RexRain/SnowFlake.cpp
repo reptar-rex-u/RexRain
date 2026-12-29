@@ -20,6 +20,7 @@ SnowFlake::SnowFlake(SnowFlake&& other) noexcept
 	Radius = other.Radius;
 	Rotation = other.Rotation;
 	RotationSpeed = other.RotationSpeed;
+	SizeScale = other.SizeScale;
 	Shape = other.Shape;
 	pDisplayData = other.pDisplayData;
 
@@ -37,6 +38,7 @@ SnowFlake& SnowFlake::operator=(SnowFlake&& other) noexcept
 		Radius = other.Radius;
 		Rotation = other.Rotation;
 		RotationSpeed = other.RotationSpeed;
+		SizeScale = other.SizeScale;
 		Shape = other.Shape;
 		pDisplayData = other.pDisplayData;
 
@@ -105,6 +107,7 @@ float SnowFlake::ComputeNoiseTime(const double clockTime)
 
 void SnowFlake::Configure(const float speedScale, const float sizeScale, const float wind, const std::vector<SurfaceLedge>* ledges)
 {
+	Radius *= sizeScale / SizeScale;
 	SpeedScale = speedScale;
 	SizeScale = sizeScale;
 	WindBias = wind;
@@ -126,7 +129,7 @@ void SnowFlake::UpdatePosition(const float deltaSeconds, const float noiseTime)
 
 	Vel.y += GRAVITY * scale * deltaSeconds * SpeedScale;
 
-	const float maxSpeed = MAX_SPEED * scale * SpeedScale;
+	const float maxSpeed = MAX_SPEED * scale * SpeedScale * (.52f + .25f * Radius / SizeScale);
 	if (Vel.magSq() > maxSpeed * maxSpeed)
 	{
 		Vel.setMag(maxSpeed);
@@ -159,7 +162,8 @@ void SnowFlake::UpdatePosition(const float deltaSeconds, const float noiseTime)
 			{
 				for (const SurfaceLedge& ledge : *Ledges)
 				{
-					if (Pos.x >= ledge.left && Pos.x <= ledge.right && Pos.y >= ledge.y && Pos.y <= ledge.y + 6.0f)
+					if (Pos.x + pDisplayData->SceneRect.left >= ledge.left && Pos.x + pDisplayData->SceneRect.left <= ledge.right &&
+						Pos.y + pDisplayData->SceneRect.top >= ledge.y && Pos.y + pDisplayData->SceneRect.top <= ledge.y + 6.f)
 					{
 						hitLedge = true;
 						break;
@@ -189,15 +193,15 @@ void SnowFlake::UpdatePosition(const float deltaSeconds, const float noiseTime)
 	{
 		if (Pos.x >= 0 && Pos.x < pDisplayData->Width && Pos.y >= pDisplayData->Height)
 		{
-			const int x = Pos.x;
+			const int x = static_cast<int>(Pos.x);
 			pDisplayData->ScenePixels[x + (pDisplayData->Height - 1) * pDisplayData->Width] = 1; // SNOW_COLOR
 		}
 		ReSpawn();
 	}
 
 	// If any of our neighboring pixels are filled, settle here
-	const int x = Pos.x;
-	const int y = Pos.y;
+	const int x = static_cast<int>(Pos.x);
+	const int y = static_cast<int>(Pos.y);
 
 	if (x >= 0 && x < pDisplayData->Width && y >= 0 && y < pDisplayData->Height)
 	{
@@ -231,11 +235,25 @@ void SnowFlake::GenerateAtlas(ID2D1DeviceContext* dc, DisplayData* pDispData)
 	const D2D1_SIZE_F size = D2D1::SizeF(SPRITE_SIZE * 2.0f, SPRITE_SIZE * 2.0f);
 	if (FAILED(dc->CreateCompatibleRenderTarget(size, &bmpRT))) return;
 
+	auto* brush = pDispData->DropColorBrush.Get();
+	const float saved = brush->GetOpacity();
+	brush->SetOpacity(1.f);
 	bmpRT->BeginDraw();
 	bmpRT->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f)); // Transparent
 
 	const float half = SPRITE_SIZE / 2.0f;
 	const float s = SPRITE_SIZE;
+	// A soft core keeps thin branches visible between pixel centers.
+	for (int cell = 1; cell <= 3; ++cell)
+	{
+		const auto center = D2D1::Point2F(half+s*(cell%2),half+s*(cell/2));
+		for (int j=1; j<=6; ++j)
+		{
+			brush->SetOpacity(.095f);
+			bmpRT->FillEllipse(D2D1::Ellipse(center,j*2.5f,j*2.5f),brush);
+		}
+	}
+	brush->SetOpacity(1.f);
 
 	// Each shape is clipped to its cell so overflow (e.g. star spikes that exceed
 	// the half-cell) does not bleed into neighbouring cells in the atlas.
@@ -255,7 +273,8 @@ void SnowFlake::GenerateAtlas(ID2D1DeviceContext* dc, DisplayData* pDispData)
 	DrawStarSnowflake(bmpRT.Get(), D2D1::Point2F(s + half, s + half), SPRITE_BASE_DRAW_SIZE, pDispData);
 	bmpRT->PopAxisAlignedClip();
 
-	bmpRT->EndDraw();
+	brush->SetOpacity(saved);
+	if (FAILED(bmpRT->EndDraw())) return;
 
 	Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
 	if (SUCCEEDED(bmpRT->GetBitmap(&bitmap)))
@@ -305,13 +324,16 @@ void SnowFlake::DrawFallingFlakes(ID2D1DeviceContext3* dc3, const std::vector<Sn
 		const float halfDraw = f.Radius * SNOW_DRAW_SCALE * pDispData->ScaleFactor;
 		dests.push_back(D2D1::RectF(cx - halfDraw, cy - halfDraw, cx + halfDraw, cy + halfDraw));
 
-		const int idx = static_cast<int>(f.Shape);
+		// Below six pixels across, fine spokes flicker during rotation.
+		const int idx = halfDraw < 3.f ? 0 : static_cast<int>(f.Shape);
 		const UINT32 sx = static_cast<UINT32>(idx % 2) * cellW;
 		const UINT32 sy = static_cast<UINT32>(idx / 2) * cellH;
 		srcs.push_back(D2D1::RectU(sx, sy, sx + cellW, sy + cellH));
 
 		D2D1_COLOR_F tint = white;
-		if (pDispData->DropColorBrush) tint.a = pDispData->DropColorBrush->GetOpacity();
+		const float depth = f.Radius / f.SizeScale / SNOW_MAX_RADIUS;
+		tint.a = pDispData->DropColorBrush->GetOpacity() * (.53f + .47f*depth) *
+			(.91f + .09f*std::cos(f.Rotation*3));
 		colors.push_back(tint);
 		transforms.push_back(D2D1::Matrix3x2F::Rotation(f.Rotation * 180.0f / PI, D2D1::Point2F(cx, cy)));
 	}
@@ -331,13 +353,14 @@ void SnowFlake::DrawFallingFlakes(ID2D1DeviceContext3* dc3, const std::vector<Sn
 
 void SnowFlake::DrawSimpleSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center, float size, DisplayData* pDispData)
 {
-	// For simple snowflakes, just draw an ellipse with slight variations
-	const float radiusX = 1.0f * size;
-	const float radiusY = 0.7f * size;
-
-	// Draw the ellipse
-	D2D1_ELLIPSE ellipse = D2D1::Ellipse(center, radiusX, radiusY);
-	rt->FillEllipse(ellipse, pDispData->DropColorBrush.Get());
+	auto* brush = pDispData->DropColorBrush.Get();
+	for (int i=8; i>0; --i)
+	{
+		const float r = size * (.42f + .21f*i);
+		brush->SetOpacity(.055f + .46f*(1-i/8.f)*(1-i/8.f));
+		rt->FillEllipse(D2D1::Ellipse(center,r,r),brush);
+	}
+	brush->SetOpacity(1.f);
 }
 
 void SnowFlake::DrawCrystalSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center, float size, DisplayData* pDispData)
@@ -360,7 +383,7 @@ void SnowFlake::DrawCrystalSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center
 		D2D1_POINT_2F endPoint = D2D1::Point2F(endX, endY);
 
 		// Draw the main arm
-		rt->DrawLine(center, endPoint, pDispData->DropColorBrush.Get(), size * 0.2f);
+		rt->DrawLine(center, endPoint, pDispData->DropColorBrush.Get(), size * 0.29f);
 
 		// Draw small branches (2 per arm)
 		float branchLength = baseLength * 0.4f;
@@ -375,14 +398,14 @@ void SnowFlake::DrawCrystalSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center
 		float branch1EndX = midX + cos(branch1Angle) * branchLength;
 		float branch1EndY = midY + sin(branch1Angle) * branchLength;
 		D2D1_POINT_2F branch1End = D2D1::Point2F(branch1EndX, branch1EndY);
-		rt->DrawLine(midPoint, branch1End, pDispData->DropColorBrush.Get(), size * 0.15f);
+		rt->DrawLine(midPoint, branch1End, pDispData->DropColorBrush.Get(), size * 0.21f);
 
 		// Second branch
 		float branch2Angle = angle - branchAngleOffset;
 		float branch2EndX = midX + cos(branch2Angle) * branchLength;
 		float branch2EndY = midY + sin(branch2Angle) * branchLength;
 		D2D1_POINT_2F branch2End = D2D1::Point2F(branch2EndX, branch2EndY);
-		rt->DrawLine(midPoint, branch2End, pDispData->DropColorBrush.Get(), size * 0.15f);
+		rt->DrawLine(midPoint, branch2End, pDispData->DropColorBrush.Get(), size * 0.21f);
 	}
 }
 
@@ -405,7 +428,7 @@ void SnowFlake::DrawHexagonSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center
 
 	// Draw the hexagon outline
 	for (int i = 0; i < sides; ++i) {
-		rt->DrawLine(points[i], points[i + 1], pDispData->DropColorBrush.Get(), size * 0.2f);
+		rt->DrawLine(points[i], points[i + 1], pDispData->DropColorBrush.Get(), size * 0.29f);
 	}
 
 	// Draw inner details (spokes)
@@ -414,7 +437,7 @@ void SnowFlake::DrawHexagonSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center
 			center,
 			points[i],
 			pDispData->DropColorBrush.Get(),
-			size * 0.15f
+			size * 0.21f
 		);
 	}
 
@@ -431,7 +454,7 @@ void SnowFlake::DrawStarSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center, f
 
 	// Draw a star pattern with 12 spikes
 	const int numSpikes = 12;
-	const float outerRadius = size * 2.5f;
+	const float outerRadius = size * 2.05f;
 	const float innerRadius = size * 1.0f;
 
 	for (int i = 0; i < numSpikes; i++)
@@ -444,7 +467,7 @@ void SnowFlake::DrawStarSnowflake(ID2D1RenderTarget* rt, D2D1_POINT_2F center, f
 		D2D1_POINT_2F endPoint = D2D1::Point2F(endX, endY);
 
 		// Draw the spike
-		rt->DrawLine(center, endPoint, pDispData->DropColorBrush.Get(), size * 0.15f);
+		rt->DrawLine(center, endPoint, pDispData->DropColorBrush.Get(), size * 0.21f);
 
 		// Draw small intersecting lines between main spikes
 		if (i % 2 == 0) {
@@ -528,7 +551,7 @@ void SnowFlake::SmoothSnowHeap(DisplayData* pDispData, const float deltaSeconds,
 	if (std::fabs(wind) > 0.2f)
 	{
 		const int dir = wind > 0 ? 1 : -1;
-		const float drift = 0.04f * step * std::fabs(wind);
+		const float drift = (std::min)(.1f, .035f * deltaSeconds * std::fabs(wind));
 		if (dir > 0)
 		{
 			for (int x = n - 2; x >= 0; --x)
@@ -552,17 +575,18 @@ void SnowFlake::SmoothSnowHeap(DisplayData* pDispData, const float deltaSeconds,
 
 void SnowFlake::MeltSnow(DisplayData* pDispData, const float deltaSeconds)
 {
-	const float melt = 6.0f * pDispData->ScaleFactor * deltaSeconds;
-	for (float& h : pDispData->ColumnHeights)
-	{
-		h = (std::max)(0.0f, h - melt);
-	}
+	// Let fresh drifts collect. Deep piles shed more snow per second.
+	const float retention = std::exp(-deltaSeconds / 110.f);
+	for (float& height : pDispData->ColumnHeights)
+		height *= retention;
 
 	if (!pDispData->ScenePixels.empty())
 	{
 		const int width = pDispData->Width;
 		const int height = pDispData->Height;
-		int melted = static_cast<int>(width * deltaSeconds * 8.0f);
+		// Fractional sampling keeps the erosion rate independent of refresh rate.
+		const float expected = 4.f * deltaSeconds;
+		const int melted = int(expected + RandomGenerator::GetInstance().GenerateFloat(0,1));
 		for (int i = 0; i < melted; ++i)
 		{
 			const int x = RandomGenerator::GetInstance().GenerateInt(0, width - 1);
@@ -600,7 +624,10 @@ void SnowFlake::DrawSettledSnowSimple(ID2D1DeviceContext* dc, const DisplayData*
 	sink->BeginFigure(D2D1::Point2F(left, bottom), D2D1_FIGURE_BEGIN_FILLED);
 	for (int i = 0; i < numCols; ++i)
 	{
-		sink->AddLine(D2D1::Point2F(left + static_cast<float>(i * cellW), bottom - h[i]));
+		const float x = left + i * cellW;
+		const float next = h[(std::min)(i+1,numCols-1)];
+		const float end = (std::min)(left+width,x+float(cellW));
+		sink->AddQuadraticBezier(D2D1::QuadraticBezierSegment({(x+end)*.5f,bottom-h[i]}, {end,bottom-.5f*(h[i]+next)}));
 	}
 	// Extend the last column's height to the right edge, then close along the bottom.
 	sink->AddLine(D2D1::Point2F(left + static_cast<float>(width), bottom - h[numCols - 1]));

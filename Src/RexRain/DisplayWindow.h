@@ -92,6 +92,7 @@ private:
 	SceneType ActiveScene = SceneType::Rain;
 	MonitorData MonitorDat;
 	HWND WindowHandle = nullptr;
+	bool TrayAdded = false;
 
 	static LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -104,6 +105,10 @@ private:
 	void FindSceneRect(RECT& sceneRect, float& scaleFactor) const;
 	void EnsureScene();
 	void UpdatePauseState();
+	void AddTrayIcon();
+	void RemoveTrayIcon();
+	void ShowTrayMenu();
+	void RequestExit();
 
 	static double GetCurrentTimeInSeconds();
 

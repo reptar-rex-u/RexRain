@@ -31,6 +31,8 @@
     <ClInclude Include="DisplayData.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="Global.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="AppControl.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="ScenePaint.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="ConfigureStyle.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="Scene.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="GraphicsDevice.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="WindowSurfaces.h"><Filter>Header Files</Filter></ClInclude>

@@ -85,12 +85,12 @@ private:
 	static constexpr float SNOW_MAX_RADIUS = 2.5f;
 	// On-screen half-size (px) per unit radius before DPI scaling (macOS kExtent).
 	// ↑ visually bigger flakes (same radii); ↓ smaller. Does not affect physics.
-	static constexpr float SNOW_DRAW_SCALE = 2.5f;
+	static constexpr float SNOW_DRAW_SCALE = 3.1f;
 
 	// Simple heightmap heap tuning (aligned with the macOS SnowSystem):
 	// per-flake deposit = radius * SNOW_DEPOSIT_FACTOR (DPI-scaled).
 	// ↑ faster pile buildup per settled flake; ↓ slower.
-	static constexpr float SNOW_DEPOSIT_FACTOR = 0.5f;
+	static constexpr float SNOW_DEPOSIT_FACTOR = 1.05f;
 	// Pile height cap as a fraction of scene height.
 	// ↑ lets drifts grow taller before they stop accumulating; ↓ keeps the pile shallow.
 	static constexpr float SNOW_MAX_HEIGHT_FRACTION = 0.35f;
@@ -101,9 +101,9 @@ private:
 	static constexpr float SNOW_SMOOTH_THRESHOLD = 2.0f;
 
 	// Resolution for pre-rendered sprites
-	static constexpr float SPRITE_SIZE = 64.0f/8;
+	static constexpr float SPRITE_SIZE = 32.0f;
 	// Base size used during pre-rendering to fit within SPRITE_SIZE
-	static constexpr float SPRITE_BASE_DRAW_SIZE = 15.0f/8;
+	static constexpr float SPRITE_BASE_DRAW_SIZE = 7.0f;
 
 	Vector2 Pos;
 	Vector2 Vel;

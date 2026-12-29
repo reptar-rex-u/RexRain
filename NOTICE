@@ -6,7 +6,8 @@ Upstream baseline: let-it-rain 2.2.1
 RexRain modifications for the Rex stack:
 
 - Renamed executable, resources, and settings path
-- Removed system tray icon and upstream startup-with-Windows UI
+- Replaced the tray controls and settings UI and removed the upstream startup-with-Windows UI
+- Added Windows particle scenes, automatic scene selection, and per-display rendering
 - Added CLI lifecycle hooks for RexControls (`--stop`, `--configure`)
 - Single-instance mutex (`Global\RexRain`)
 
